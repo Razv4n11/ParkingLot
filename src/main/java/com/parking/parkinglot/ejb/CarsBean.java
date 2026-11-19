@@ -2,6 +2,7 @@ package com.parking.parkinglot.ejb;
 
 import com.parking.parkinglot.common.CarDto;
 import com.parking.parkinglot.entities.Car;
+import com.parking.parkinglot.entities.User;
 import jakarta.ejb.EJBException;
 import jakarta.ejb.Stateless;
 import jakarta.persistence.EntityManager;
@@ -29,6 +30,7 @@ public class CarsBean {
             throw new EJBException(e);
         }
     }
+
     private List<CarDto> copyCarsToDto(List<Car> cars) {
         return cars.stream()
                 .map(car -> new CarDto(car.getId(),
@@ -36,5 +38,49 @@ public class CarsBean {
                         car.getParkingSpot(),
                         car.getOwner().getUsername()))
                 .collect(Collectors.toList());
+    }
+
+    public void createCar(String licensePlate, String parkingSpot, Long ownerId) {
+        LOG.info("createCar");
+
+        Car car = new Car();
+        car.setLicensePlate(licensePlate);
+        car.setParkingSpot(parkingSpot);
+        User user = entityManager.find(User.class, ownerId);
+        user.getCars().add(car);
+        car.setOwner(user);
+
+        entityManager.persist(car);
+    }
+
+    public CarDto findById(Long carId) {
+        LOG.info("findById");
+        Car car = entityManager.find(Car.class, carId);
+        if (car == null) {
+            return null;
+        }
+        return new CarDto(car.getId(), car.getLicensePlate(), car.getParkingSpot(), car.getOwner().getUsername());
+    }
+
+    public void updateCar(Long carId, String licensePlate, String parkingSpot, Long ownerId) {
+        LOG.info("updateCar");
+        Car car = entityManager.find(Car.class, carId);
+        car.setLicensePlate(licensePlate);
+        car.setParkingSpot(parkingSpot);
+
+        User oldUser = car.getOwner();
+        oldUser.getCars().remove(car);
+
+        User newUser = entityManager.find(User.class, ownerId);
+        newUser.getCars().add(car);
+        car.setOwner(newUser);
+    }
+
+    public void deleteCarsByIds(List<Long> carIds) {
+        LOG.info("deleteCarsByIds");
+        for (Long carId : carIds) {
+            Car car = entityManager.find(Car.class, carId);
+            entityManager.remove(car);
+        }
     }
 }
